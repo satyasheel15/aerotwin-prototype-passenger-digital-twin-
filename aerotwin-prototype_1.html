@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AeroTwin — Passenger Digital Twin Concierge</title>
+<style>
+:root{
+  --bg:#0A0F1C;
+  --surface:#121A2C;
+  --surface2:#1A2440;
+  --surface3:#212C4C;
+  --line:#28324C;
+  --ink:#E9ECF5;
+  --ink-dim:#8D97B4;
+  --ink-faint:#5C6785;
+  --twin:#45D6C4;
+  --twin-dim:#1C3A38;
+  --premium:#D3AD66;
+  --premium-dim:#3A3120;
+  --alert:#F0854D;
+  --alert-dim:#3A2418;
+  --family:#9686D9;
+  --good:#6FCF97;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0; background:#05070C; font-family:var(--sans); color:var(--ink);
+  display:flex; align-items:center; justify-content:center; min-height:100vh;
+  padding:18px;
+}
+/* ---------- phone shell ---------- */
+.shell{
+  width:400px; max-width:100%; height:844px; max-height:96vh;
+  background:var(--bg); border-radius:44px; overflow:hidden; position:relative;
+  box-shadow:0 0 0 8px #000, 0 30px 80px rgba(0,0,0,.6);
+  display:flex; flex-direction:column;
+  border:1px solid #000;
+}
+.notch{
+  position:absolute; top:0; left:50%; transform:translateX(-50%);
+  width:140px; height:22px; background:#000; border-radius:0 0 16px 16px; z-index:50;
+}
+.statusbar{
+  height:46px; flex:0 0 auto; display:flex; align-items:flex-end; justify-content:space-between;
+  padding:0 22px 6px; font-family:var(--mono); font-size:12px; color:var(--ink-dim); letter-spacing:.5px;
+}
+/* ---------- flip ticker (signature element) ---------- */
+.ticker{
+  flex:0 0 auto; background:#000; border-bottom:1px solid var(--line);
+  padding:9px 14px; display:flex; align-items:center; gap:10px; overflow:hidden;
+}
+.ticker .dot{width:6px;height:6px;border-radius:50%;background:var(--twin); flex:0 0 auto; animation:pulse 1.6s infinite;}
+@keyframes pulse{0%,100%{opacity:1} 50%{opacity:.25}}
+.ticker-label{font-family:var(--mono); font-size:9px; letter-spacing:2px; color:var(--ink-faint); flex:0 0 auto; text-transform:uppercase;}
+.ticker-text{font-family:var(--mono); font-size:12.5px; color:var(--twin); letter-spacing:.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+/* ---------- scroll area ---------- */
+.screen{flex:1 1 auto; overflow-y:auto; overflow-x:hidden; padding:16px 16px 100px;}
+.screen::-webkit-scrollbar{width:0;}
+h1.page-title{font-family:var(--mono); font-size:11px; letter-spacing:3px; color:var(--ink-faint); text-transform:uppercase; margin:4px 0 14px;}
+/* ---------- twin header card ---------- */
+.twin-card{
+  background:linear-gradient(155deg, var(--surface2), var(--surface));
+  border:1px solid var(--line); border-radius:20px; padding:18px; position:relative; overflow:hidden;
+}
+.twin-card::after{content:"";position:absolute; inset:0; background:radial-gradient(circle at 85% -10%, rgba(69,214,196,.18), transparent 55%);}
+.twin-row{display:flex; align-items:center; gap:14px; position:relative; z-index:1;}
+.avatar{
+  width:56px; height:56px; border-radius:50%; flex:0 0 auto;
+  background:conic-gradient(from 180deg, var(--twin), #2C6E68, var(--twin));
+  display:flex; align-items:center; justify-content:center; font-size:22px;
+  box-shadow:0 0 0 3px var(--twin-dim), 0 0 22px rgba(69,214,196,.35);
+}
+.twin-name{font-weight:700; font-size:15px;}
+.twin-sub{font-size:12px; color:var(--ink-dim); margin-top:2px;}
+.badge{
+  font-family:var(--mono); font-size:9.5px; letter-spacing:1.5px; padding:3px 8px; border-radius:20px;
+  background:var(--twin-dim); color:var(--twin); text-transform:uppercase; border:1px solid rgba(69,214,196,.35);
+}
+.flight-strip{display:flex; justify-content:space-between; margin-top:16px; position:relative; z-index:1;}
+.flight-strip .f{text-align:left;}
+.flight-strip .f b{display:block; font-family:var(--mono); font-size:17px;}
+.flight-strip .f span{font-size:10px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:1px;}
+.delay-pill{
+  margin-top:12px; background:var(--alert-dim); border:1px solid rgba(240,133,77,.4); color:var(--alert);
+  font-size:12px; padding:7px 10px; border-radius:10px; display:flex; gap:8px; align-items:center; position:relative; z-index:1;
+}
+/* ---------- section label ---------- */
+.section-label{font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--ink-faint); text-transform:uppercase; margin:22px 0 10px; display:flex; justify-content:space-between; align-items:center;}
+.section-label a{color:var(--twin); font-family:var(--sans); letter-spacing:0; text-decoration:none; font-size:12px;}
+/* ---------- live stat chips ---------- */
+.stat-row{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+.stat{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:10px 8px; text-align:center;}
+.stat b{display:block; font-family:var(--mono); font-size:16px; color:var(--twin);}
+.stat span{font-size:9.5px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:.5px;}
+/* ---------- proactive suggestion cards ---------- */
+.suggest{
+  background:var(--surface); border:1px solid var(--line); border-left:3px solid var(--twin);
+  border-radius:14px; padding:13px 14px; margin-bottom:10px;
+}
+.suggest .top{display:flex; gap:8px; align-items:flex-start;}
+.suggest .icon{font-size:18px;}
+.suggest .txt{flex:1;}
+.suggest .txt b{font-size:13.5px; font-weight:600;}
+.suggest .txt p{margin:3px 0 0; font-size:12px; color:var(--ink-dim); line-height:1.45;}
+.suggest .actions{display:flex; gap:8px; margin-top:10px;}
+.btn{
+  font-family:var(--sans); font-size:12px; font-weight:600; border:none; border-radius:9px; padding:8px 12px;
+  cursor:pointer; transition:transform .1s;
+}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:var(--twin); color:#04231F;}
+.btn-ghost{background:transparent; border:1px solid var(--line); color:var(--ink-dim);}
+.btn-gold{background:var(--premium); color:#2B2007;}
+.tag{font-family:var(--mono); font-size:9px; letter-spacing:1px; padding:2px 6px; border-radius:6px; text-transform:uppercase;}
+.tag-sponsored{background:var(--premium-dim); color:var(--premium); border:1px solid rgba(211,173,102,.4);}
+/* ---------- agents grid ---------- */
+.agents-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.agent-card{
+  background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:13px;
+  cursor:pointer; position:relative;
+}
+.agent-card .ic{font-size:20px;}
+.agent-card b{display:block; font-size:12.5px; margin-top:8px;}
+.agent-card .status{font-size:10.5px; color:var(--ink-faint); margin-top:2px; line-height:1.4;}
+.agent-card .live{position:absolute; top:12px; right:12px; width:6px; height:6px; border-radius:50%; background:var(--good);}
+.agent-card.off .live{background:var(--ink-faint);}
+.agent-card.off{opacity:.55;}
+/* ---------- modal ---------- */
+.modal-back{
+  position:absolute; inset:0; background:rgba(3,5,10,.72); z-index:80; display:flex; align-items:flex-end;
+  opacity:0; pointer-events:none; transition:opacity .2s;
+}
+.modal-back.show{opacity:1; pointer-events:auto;}
+.modal{
+  background:var(--surface2); border:1px solid var(--line); border-top-left-radius:22px; border-top-right-radius:22px;
+  width:100%; max-height:80%; overflow-y:auto; padding:20px 18px 28px; transform:translateY(100%); transition:transform .25s ease;
+}
+.modal-back.show .modal{transform:translateY(0);}
+.modal-handle{width:36px; height:4px; background:var(--line); border-radius:4px; margin:0 auto 14px;}
+.modal h2{font-size:17px; margin:0 0 4px; display:flex; align-items:center; gap:8px;}
+.modal .desc{font-size:12.5px; color:var(--ink-dim); margin-bottom:16px; line-height:1.5;}
+.kv{display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); font-size:13px;}
+.kv:last-child{border-bottom:none;}
+.kv span{color:var(--ink-dim); font-size:12px;}
+.kv b{font-family:var(--mono); font-weight:600;}
+.toggle-row{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line);}
+.toggle-row:last-child{border-bottom:none;}
+.switch{width:38px; height:22px; border-radius:20px; background:var(--line); position:relative; cursor:pointer; flex:0 0 auto;}
+.switch.on{background:var(--twin);}
+.switch i{position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s;}
+.switch.on i{left:18px;}
+.closeX{position:absolute; top:16px; right:16px; color:var(--ink-dim); font-size:20px; background:none; border:none; cursor:pointer;}
+/* ---------- AR screen ---------- */
+.ar-wrap{
+  position:relative; border-radius:22px; overflow:hidden; height:520px;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(69,214,196,.10), transparent 45%),
+    radial-gradient(circle at 70% 70%, rgba(150,134,217,.10), transparent 50%),
+    linear-gradient(200deg,#1B2440 0%, #0A0F1C 60%, #05070C 100%);
+  border:1px solid var(--line);
+}
+.ar-grid{position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size:34px 34px; opacity:.6; animation:drift 12s linear infinite;}
+@keyframes drift{from{background-position:0 0} to{background-position:0 340px}}
+.ar-path{position:absolute; left:18%; right:18%; top:20%; bottom:14%; border-left:2px dashed rgba(69,214,196,.5);}
+.ar-marker{
+  position:absolute; background:rgba(10,15,28,.82); backdrop-filter:blur(2px); border:1px solid var(--twin);
+  border-radius:12px; padding:8px 10px; font-size:11px; min-width:120px; box-shadow:0 0 18px rgba(69,214,196,.2);
+}
+.ar-marker b{display:block; font-family:var(--mono); font-size:15px; color:var(--twin);}
+.ar-marker span{color:var(--ink-dim); font-size:10px;}
+.ar-marker.sponsor{border-color:var(--premium); box-shadow:0 0 18px rgba(211,173,102,.2);}
+.ar-marker.sponsor b{color:var(--premium);}
+.ar-live-tag{position:absolute; top:12px; left:12px; background:#000; border:1px solid var(--twin); color:var(--twin); font-family:var(--mono); font-size:9px; letter-spacing:1.5px; padding:4px 8px; border-radius:6px; display:flex; align-items:center; gap:6px;}
+.ar-live-tag .r{width:6px;height:6px;border-radius:50%; background:#ff4d4d; animation:pulse 1s infinite;}
+.paywall{
+  position:absolute; inset:0; background:rgba(5,7,12,.86); backdrop-filter:blur(6px);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:26px;
+}
+.paywall .lock{font-size:34px; margin-bottom:10px;}
+.paywall h3{margin:0 0 6px; font-size:17px;}
+.paywall p{font-size:12.5px; color:var(--ink-dim); margin:0 0 18px; line-height:1.5;}
+.price-row{display:flex; gap:10px; margin-bottom:16px;}
+.price-card{flex:1; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px; cursor:pointer;}
+.price-card.sel{border-color:var(--premium); background:var(--premium-dim);}
+.price-card b{display:block; font-family:var(--mono); font-size:17px; color:var(--premium);}
+.price-card span{font-size:10.5px; color:var(--ink-dim);}
+/* ---------- services ---------- */
+.svc-tabs{display:flex; gap:6px; overflow-x:auto; margin-bottom:14px; padding-bottom:2px;}
+.svc-tab{font-family:var(--mono); font-size:11px; letter-spacing:.5px; padding:8px 12px; border-radius:20px; background:var(--surface); border:1px solid var(--line); color:var(--ink-dim); white-space:nowrap; cursor:pointer;}
+.svc-tab.active{background:var(--twin); color:#04231F; border-color:var(--twin);}
+.svc-card{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:13px; margin-bottom:10px; display:flex; gap:12px;}
+.svc-thumb{width:52px; height:52px; border-radius:12px; background:var(--surface3); display:flex; align-items:center; justify-content:center; font-size:22px; flex:0 0 auto;}
+.svc-info{flex:1;}
+.svc-info b{font-size:13.5px;}
+.svc-info .meta{font-size:11px; color:var(--ink-dim); margin-top:2px;}
+.svc-info .foot{display:flex; justify-content:space-between; align-items:center; margin-top:8px;}
+.price{font-family:var(--mono); font-weight:700; color:var(--twin);}
+.bag-timeline{display:flex; justify-content:space-between; position:relative; margin:20px 6px 26px;}
+.bag-timeline::before{content:""; position:absolute; top:11px; left:0; right:0; height:2px; background:var(--line);}
+.bag-step{text-align:center; position:relative; z-index:1; flex:1;}
+.bag-dot{width:22px; height:22px; border-radius:50%; background:var(--surface); border:2px solid var(--line); margin:0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:10px;}
+.bag-step.done .bag-dot{background:var(--twin); border-color:var(--twin); color:#04231F;}
+.bag-step.active .bag-dot{border-color:var(--twin); color:var(--twin); box-shadow:0 0 0 4px var(--twin-dim);}
+.bag-step span{font-size:9.5px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:.4px;}
+/* ---------- add service (airport-side) ---------- */
+.build-card{background:var(--surface); border:1px dashed var(--line); border-radius:16px; padding:16px; text-align:center; margin-bottom:14px;}
+.build-card b{font-size:13.5px;}
+.build-card p{font-size:11.5px; color:var(--ink-dim); margin:4px 0 12px;}
+.mini-form{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px;}
+.mini-form label{display:block; font-size:10.5px; color:var(--ink-faint); text-transform:uppercase; letter-spacing:.5px; margin:8px 0 4px;}
+.mini-form input, .mini-form select{
+  width:100%; background:var(--surface3); border:1px solid var(--line); border-radius:9px; color:var(--ink); padding:8px 10px; font-size:12.5px; font-family:var(--sans);
+}
+/* ---------- profile ---------- */
+.profile-hero{text-align:center; padding:14px 0 6px;}
+.profile-hero .avatar{width:74px;height:74px; margin:0 auto 10px;}
+.fam-card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:11px 13px; display:flex; align-items:center; gap:10px; margin-bottom:8px;}
+.fam-dot{width:9px;height:9px;border-radius:50%; background:var(--good); flex:0 0 auto;}
+.fam-card .nm{font-size:13px; font-weight:600;}
+.fam-card .loc{font-size:11px; color:var(--ink-dim);}
+.lang-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+.lang-chip{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:10px 4px; text-align:center; font-size:11.5px; cursor:pointer;}
+.lang-chip.active{border-color:var(--twin); color:var(--twin); background:var(--twin-dim);}
+/* ---------- admin/revenue ---------- */
+.rev-card{background:linear-gradient(155deg, var(--surface2), var(--surface)); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:10px;}
+.rev-card .top{display:flex; justify-content:space-between; align-items:baseline;}
+.rev-card b{font-family:var(--mono); font-size:22px;}
+.rev-card .lbl{font-size:11.5px; color:var(--ink-dim);}
+.rev-card .delta{font-size:10.5px; color:var(--good); font-family:var(--mono);}
+.bar-row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+.bar-row .l{width:96px; font-size:11px; color:var(--ink-dim); flex:0 0 auto;}
+.bar-bg{flex:1; height:8px; background:var(--surface3); border-radius:6px; overflow:hidden;}
+.bar-fill{height:100%; background:linear-gradient(90deg, var(--twin), var(--premium));}
+.bar-row .v{width:44px; text-align:right; font-family:var(--mono); font-size:11px; flex:0 0 auto;}
+/* ---------- bottom nav ---------- */
+.navbar{
+  position:absolute; left:0; right:0; bottom:0; height:78px; background:rgba(10,15,28,.92); backdrop-filter:blur(10px);
+  border-top:1px solid var(--line); display:flex; z-index:60; padding-bottom:14px;
+}
+.navbtn{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:none; border:none; color:var(--ink-faint); cursor:pointer; font-family:var(--sans);}
+.navbtn .ic{font-size:19px;}
+.navbtn span{font-size:9.5px; letter-spacing:.3px;}
+.navbtn.active{color:var(--twin);}
+/* ---------- top bar mode toggle ---------- */
+.modeToggle{position:absolute; top:98px; right:16px; z-index:55; background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:5px 6px; display:flex; gap:2px; font-family:var(--mono); font-size:9.5px;}
+.modeToggle b{padding:5px 8px; border-radius:16px; cursor:pointer; color:var(--ink-faint); font-weight:500;}
+.modeToggle b.active{background:var(--twin); color:#04231F;}
+.toast{
+  position:absolute; left:16px; right:16px; bottom:96px; background:var(--twin); color:#04231F; padding:12px 14px;
+  border-radius:12px; font-size:12.5px; font-weight:600; z-index:90; transform:translateY(140%); transition:transform .25s;
+  box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+.toast.show{transform:translateY(0);}
+.hint{font-size:11.5px; color:var(--ink-faint); line-height:1.5; margin:2px 0 16px;}
+::-webkit-scrollbar{display:none;}
+</style>
+</head>
+<body>
+
+<div class="shell" id="shell">
+  <div class="notch"></div>
+  <div class="statusbar">
+    <span id="clock">10:24</span>
+    <span>AeroTwin · Terminal 2</span>
+    <span>&#9679;&#9679;&#9679; 5G</span>
+  </div>
+
+  <div class="ticker">
+    <div class="dot"></div>
+    <div class="ticker-label">Twin&nbsp;Live</div>
+    <div class="ticker-text" id="tickerText">Recalculating your journey…</div>
+  </div>
+
+  <!-- toggle between Passenger app and Airport Ops demo view -->
+  <div class="modeToggle">
+    <b id="modeP" class="active" onclick="setMode('pax')">Passenger</b>
+    <b id="modeA" onclick="setMode('ops')">Airport&nbsp;Ops</b>
+  </div>
+
+  <div class="screen" id="screen"></div>
+
+  <div class="navbar" id="navbar">
+    <button class="navbtn active" data-tab="home" onclick="showTab('home')"><span class="ic">🏠</span><span>Home</span></button>
+    <button class="navbtn" data-tab="ar" onclick="showTab('ar')"><span class="ic">🕶️</span><span>Twin AR</span></button>
+    <button class="navbtn" data-tab="services" onclick="showTab('services')"><span class="ic">🧭</span><span>Services</span></button>
+    <button class="navbtn" data-tab="agents" onclick="showTab('agents')"><span class="ic">🤖</span><span>Agents</span></button>
+    <button class="navbtn" data-tab="profile" onclick="showTab('profile')"><span class="ic">👤</span><span>Profile</span></button>
+  </div>
+
+  <div class="modal-back" id="modalBack" onclick="if(event.target===this)closeModal()">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+/* ==================================================================
+   DUMMY DATA LAYER — everything below is illustrative/sample data
+   ================================================================== */
+const state = {
+  mode:'pax',
+  tab:'home',
+  premium:false,
+  arSelectedPlan:'trip',
+  subscribed:false,
+  langActive:'EN',
+  agentToggles:{health:true, family:true, accessibility:false},
+  bagStage:2,
+};
+
+const flight = {code:'AI 202', dest:'Delhi (DEL)', gate:'G18', boarding:'11:05', delayMin:45, origBoard:'10:20'};
+
+const liveStats = [
+  {label:'Security wait', value:'12', unit:'min'},
+  {label:'Walk to gate', value:'6', unit:'min'},
+  {label:'Lounge load', value:'Low', unit:''},
+];
+
+const suggestions = [
+  {icon:'🛂', title:'Finish security now', body:'Checkpoint C is quiet — 12 min wait vs 28 min in 40 minutes. Your twin flagged this window as optimal.', actions:['Navigate','Snooze']},
+  {icon:'🧱', title:'LEGO Zone for Aarav', body:'Your flight has 45 min slack. The Kids Play Zone near Gate 16 has space for the next 25 minutes.', actions:['Reserve spot','Not now']},
+  {icon:'🍽️', title:'Table held near Gate 18', body:'Based on your usual dinner window, we reserved a 2-seat table at Café Aroma, 3 min from your gate.', actions:['Confirm table','Cancel']},
+  {icon:'☔', title:'Rain expected in Delhi', body:'18°C, showers on arrival. A compact umbrella is available at WHSmith — 30% off with your twin.', actions:['Add to cart','Dismiss'], tag:'Sponsored'},
+  {icon:'🧳', title:'Skip baggage claim', body:'We can route your checked bag straight to Taj Palace Hotel instead of the carousel.', actions:['Deliver to hotel','Keep at carousel']},
+];
+
+const agents = [
+  {id:'journey', ic:'🗺️', name:'Journey', on:true, status:'On track · next: security C'},
+  {id:'health', ic:'💧', name:'Health', on:true, status:'Opt-in · hydration reminder in 40m'},
+  {id:'retail', ic:'🛍️', name:'Retail', on:true, status:'2 personalised picks ready'},
+  {id:'dining', ic:'🍽️', name:'Dining', on:true, status:'Table held · Café Aroma'},
+  {id:'finance', ic:'💳', name:'Finance', on:true, status:'₹4,200 spent · under budget'},
+  {id:'security', ic:'🛂', name:'Security', on:true, status:'Checkpoint C · 12 min'},
+  {id:'family', ic:'👨‍👩‍👧', name:'Family', on:true, status:'2 linked travellers nearby'},
+  {id:'accessibility', ic:'♿', name:'Accessibility', on:false, status:'Opt-in for mobility support'},
+  {id:'language', ic:'🌐', name:'Language', on:true, status:'Auto-translating: Hindi ⇄ English'},
+  {id:'entertainment', ic:'🎮', name:'Entertainment', on:true, status:'Kids pack downloaded offline'},
+  {id:'business', ic:'💼', name:'Business', on:true, status:'Lounge desk 14 reserved, 45 min'},
+];
+
+const agentDetail = {
+  journey:{desc:'Owns your end-to-end timeline and re-plans it live as flight status, queues and your habits change.', kv:[['Next milestone','Security · Checkpoint C'],['ETA to gate','10:52 AM'],['Buffer remaining','18 min'],['Re-plans today','6']]},
+  health:{desc:'Opt-in wellness tracking — fatigue, hydration and movement — used only to time suggestions, never shared with retailers.', kv:[['Hydration','Reminder in 40 min'],['Steps today','2,140'],['Last break','55 min ago'],['Data sharing','Twin-only']]},
+  retail:{desc:'Learns your shopping patterns across journeys and surfaces picks only when they fit your timeline.', kv:[['Usual category','Books & travel gear'],["Today's pick",'Compact umbrella · 30% off'],['Detour cost','2 min'],['Wallet linked','Yes']]},
+  dining:{desc:'Plans meals around your flight window, dietary preferences and gate walk time.', kv:[['Reservation','Café Aroma · Table 4'],['Dietary tag','Vegetarian'],['Distance from gate','3 min'],['Wait avoided','15 min']]},
+  finance:{desc:'Tracks in-airport spend against your travel budget and finds better-value swaps in real time.', kv:[['Spent today','₹4,200'],['Budget remaining','₹2,800'],['Currency','INR ⇄ AED auto'],['Card linked','Amex •• 4471']]},
+  security:{desc:'Reads live checkpoint telemetry to recommend the fastest safe path through screening.', kv:[['Checkpoint','C — quiet'],['Current wait','12 min'],['Wait in 40 min','28 min (predicted)'],['Fast-track eligible','Yes']]},
+  family:{desc:'Coordinates linked travellers — location, splitting up, and re-merging before boarding.', kv:[['Linked members','2 (Aarav, Meera)'],['Aarav','LEGO Zone · Gate 16'],['Meera','With you'],['Auto re-merge','12 min before boarding']]},
+  accessibility:{desc:'Mobility and sensory support — wheelchair routing, quiet paths, priority lanes. Off by default, opt in anytime.', kv:[['Status','Not enabled'],['Wheelchair assist','Available on request'],['Quiet route mode','Available'],['Priority lane','Eligible']]},
+  language:{desc:'Live translation and interpretation across signage, staff interactions and in-app chat.', kv:[['Active pair','Hindi ⇄ English'],['Staff chat translate','On'],['Signage overlay','On (AR)'],['Offline pack','Downloaded']]},
+  entertainment:{desc:"Games, media and a children's activity pack, tuned to wait time and traveller age.", kv:[['Kids pack','Downloaded, offline-ready'],['Suggested now','LEGO Zone, 25 min'],['In-flight queued','2 films, 1 podcast'],['Screen-time budget','45 min today']]},
+  business:{desc:'Workspace, meeting and lounge planning for travellers on business itineraries.', kv:[['Lounge desk','Desk 14 reserved'],['Meeting','None until landing'],['Wifi voucher','Applied'],['Quiet zone','Reserved 45 min']]},
+};
+
+const taxis = [
+  {ic:'🚕', name:'AeroCab Standard', meta:'4 seats · 18 min ETA', price:'₹410'},
+  {ic:'🚙', name:'AeroCab Premium', meta:'Sedan · 12 min ETA · meet & greet', price:'₹890'},
+  {ic:'🚐', name:'Family Van', meta:'7 seats · fits child seat', price:'₹1,150'},
+];
+const hotels = [
+  {ic:'🏨', name:'Taj Palace, Delhi', meta:'8 km · ★4.6 · airport shuttle', price:'₹9,200/night'},
+  {ic:'🛏️', name:'Aerotel Transit Suites', meta:'In-terminal · book by the hour', price:'₹1,800/6h'},
+  {ic:'🏩', name:'Radisson Airport', meta:'3 km · ★4.3 · late checkout', price:'₹6,400/night'},
+];
+const airportServices = [
+  {ic:'🧱', name:'Kids LEGO Play Zone', meta:'Gate 16 · free · 25 min slot open'},
+  {ic:'💆', name:'XpressSpa 15-min Chair Massage', meta:'Gate 22 · from ₹700'},
+  {ic:'🕌', name:'Multi-faith Prayer Room', meta:'Level 2 · all hours'},
+  {ic:'🔌', name:'EV & Device Charging Lounge', meta:'Near Gate 14 · free'},
+  {ic:'💱', name:'Currency Exchange', meta:'Best rate today: 1 USD = 83.1 INR'},
+  {ic:'🩺', name:'Airport Medical Clinic', meta:'24×7 · Level 1'},
+];
+const bagSteps = ['Checked in','Loaded on AI 202','In transit','Arrived — carousel 4'];
+
+const revenue = {
+  today:{commission:'₹1,84,300', delta:'+12% vs yesterday', retail:'₹62,900', dynamic:'₹41,150', sponsored:'₹28,700'},
+  breakdown:[
+    ['Retail commission', 82],
+    ['Dining reservations', 61],
+    ['Taxi & hotel booking fee', 74],
+    ['Sponsored placements', 45],
+    ['Premium AR subscriptions', 58],
+  ]
+};
+
+/* ==================================================================
+   RENDERING
+   ================================================================== */
+function fmtTag(a){return a.tag ? `<span class="tag tag-sponsored" style="margin-left:6px;">${a.tag}</span>`:'';}
+
+function renderHome(){
+  return `
+  <div class="twin-card">
+    <div class="twin-row">
+      <div class="avatar">🧬</div>
+      <div style="flex:1">
+        <div class="twin-name">Priya's Journey Twin <span class="badge">Active</span></div>
+        <div class="twin-sub">Created on entry · expires on landing</div>
+      </div>
+    </div>
+    <div class="flight-strip">
+      <div class="f"><span>Flight</span><b>${flight.code}</b></div>
+      <div class="f"><span>Gate</span><b>${flight.gate}</b></div>
+      <div class="f"><span>Boarding</span><b>${flight.boarding}</b></div>
+    </div>
+    <div class="delay-pill">⚠️ Delayed ${flight.delayMin} min from ${flight.origBoard} — your twin already re-planned below.</div>
+  </div>
+
+  <div class="section-label">Live right now</div>
+  <div class="stat-row">
+    ${liveStats.map(s=>`<div class="stat"><b>${s.value}<small style="font-size:10px">${s.unit?(' '+s.unit):''}</small></b><span>${s.label}</span></div>`).join('')}
+  </div>
+
+  <div class="section-label">Your twin proactively built this <a onclick="showTab('agents')">Why? ›</a></div>
+  ${suggestions.map(s=>`
+    <div class="suggest">
+      <div class="top">
+        <div class="icon">${s.icon}</div>
+        <div class="txt"><b>${s.title}${fmtTag(s)}</b><p>${s.body}</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="toast('${s.actions[0]}: done ✓')">${s.actions[0]}</button>
+        <button class="btn btn-ghost" onclick="toast('Dismissed')">${s.actions[1]}</button>
+      </div>
+    </div>
+  `).join('')}
+  <div class="hint">Instead of you searching for services, AeroTwin reads live security, flight-ops, weather and your own history to assemble this list — no searching required.</div>
+  `;
+}
+
+function renderAR(){
+  if(!state.subscribed){
+    return `
+    <h1 class="page-title">Live AR Future-Self Twin</h1>
+    <div class="ar-wrap">
+      <div class="ar-grid"></div>
+      <div class="paywall">
+        <div class="lock">🔒</div>
+        <h3>AeroTwin AR is a Premium feature</h3>
+        <p>See a live AR overlay of your <i>predicted</i> path — security wait, walk time and gate arrival, generated from the live operational twin. Not static wayfinding: it's forecast, and it updates as the airport changes.</p>
+        <div class="price-row">
+          <div class="price-card ${state.arSelectedPlan==='trip'?'sel':''}" onclick="selectPlan('trip')"><b>₹399</b><span>this trip only</span></div>
+          <div class="price-card ${state.arSelectedPlan==='month'?'sel':''}" onclick="selectPlan('month')"><b>₹299</b><span>/month, all trips</span></div>
+        </div>
+        <button class="btn btn-gold" style="width:100%; padding:12px;" onclick="subscribe()">Unlock Twin AR</button>
+      </div>
+    </div>
+    <div class="section-label">What premium unlocks</div>
+    <div class="svc-card"><div class="svc-thumb">🕶️</div><div class="svc-info"><b>Live predictive overlay</b><div class="meta">Forecasted security wait, walk time and gate arrival — recalculated every few seconds from live ops data, not a static map.</div></div></div>
+    <div class="svc-card"><div class="svc-thumb">📍</div><div class="svc-info"><b>Sponsored waypoints along your path</b><div class="meta">Retail/dining offers appear only when they're on your actual walking route and fit your time budget.</div></div></div>
+    <div class="svc-card"><div class="svc-thumb">👨‍👩‍👧</div><div class="svc-info"><b>Family position markers</b><div class="meta">See linked travellers' live position overlaid in AR when your group splits up.</div></div></div>
+    `;
+  }
+  return `
+  <h1 class="page-title">Live AR Future-Self Twin <span class="badge" style="background:var(--premium-dim); color:var(--premium); border-color:rgba(211,173,102,.4);">Premium</span></h1>
+  <div class="ar-wrap">
+    <div class="ar-grid"></div>
+    <div class="ar-live-tag"><div class="r"></div>LIVE · RECALCULATING</div>
+    <div class="ar-path"></div>
+    <div class="ar-marker" style="top:24%; left:20%;"><b id="arSec">12 min</b><span>Security · Checkpoint C</span></div>
+    <div class="ar-marker sponsor" style="top:46%; left:52%;"><b>-30%</b><span>Umbrella · WHSmith (2 min detour)</span></div>
+    <div class="ar-marker" style="top:66%; left:26%;"><b id="arWalk">6 min</b><span>Walk to Gate 18</span></div>
+    <div class="ar-marker" style="top:82%; left:58%;"><b id="arEta">10:52 AM</b><span>Predicted gate arrival · 18 min buffer</span></div>
+  </div>
+  <div class="section-label">Add airport services into this view</div>
+  <div class="svc-card"><div class="svc-thumb">➕</div><div class="svc-info"><b>Airport partners plug in here</b><div class="meta">Any registered service (lounge, retail, dining, mobility) can publish a live "waypoint" that appears in AR only when it's on-path and time-fits. See Services → Manage to add one.</div><div class="foot"><button class="btn btn-ghost" onclick="showTab('services');switchSvcTab('manage')">Open Manage Services</button></div></div></div>
+  <div class="hint">This overlay is simulated for the prototype (camera passthrough replaced with a generative background) — on-device it would render over the live camera feed using ARCore/ARKit.</div>
+  `;
+}
+
+let svcTab = 'taxi';
+function renderServices(){
+  const tabs = [['taxi','Taxi'],['hotel','Hotel'],['baggage','Baggage'],['directory','Airport services'],['manage','Manage services']];
+  let body = '';
+  if(svcTab==='taxi'){
+    body = taxis.map(t=>`<div class="svc-card"><div class="svc-thumb">${t.ic}</div><div class="svc-info"><b>${t.name}</b><div class="meta">${t.meta}</div><div class="foot"><span class="price">${t.price}</span><button class="btn btn-primary" onclick="toast('${t.name} booked ✓')">Book</button></div></div></div>`).join('');
+  } else if(svcTab==='hotel'){
+    body = hotels.map(h=>`<div class="svc-card"><div class="svc-thumb">${h.ic}</div><div class="svc-info"><b>${h.name}</b><div class="meta">${h.meta}</div><div class="foot"><span class="price">${h.price}</span><button class="btn btn-primary" onclick="toast('${h.name} reserved ✓')">Reserve</button></div></div></div>`).join('');
+  } else if(svcTab==='baggage'){
+    body = `
+    <div class="svc-card" style="display:block;">
+      <b style="font-size:14px;">Bag #IN-AI202-7741</b>
+      <div class="bag-timeline">
+        ${bagSteps.map((s,i)=>`<div class="bag-step ${i<state.bagStage?'done':(i===state.bagStage?'active':'')}"><div class="bag-dot">${i<state.bagStage?'✓':(i+1)}</div><span>${s}</span></div>`).join('')}
+      </div>
+      <div class="suggest" style="border-left-color:var(--twin);">
+        <div class="top"><div class="icon">🧳</div><div class="txt"><b>Skip the carousel</b><p>Deliver this bag directly to Taj Palace Hotel, Delhi instead. Arrives ~40 min after you check in.</p></div></div>
+        <div class="actions"><button class="btn btn-primary" onclick="toast('Bag routed to hotel ✓')">Deliver to hotel — ₹250</button><button class="btn btn-ghost" onclick="toast('Kept at carousel 4')">Keep at carousel</button></div>
+      </div>
+    </div>`;
+  } else if(svcTab==='directory'){
+    body = airportServices.map(s=>`<div class="svc-card"><div class="svc-thumb">${s.ic}</div><div class="svc-info"><b>${s.name}</b><div class="meta">${s.meta}</div><div class="foot"><span></span><button class="btn btn-ghost" onclick="toast('Added to your journey ✓')">Add to journey</button></div></div></div>`).join('');
+  } else if(svcTab==='manage'){
+    body = `
+    <div class="build-card">
+      <b>Airport / partner integration point</b>
+      <p>This is how an airport ops team or a third-party vendor plugs a new service into every passenger's twin — no app update required.</p>
+    </div>
+    <div class="mini-form">
+      <label>Service name</label><input placeholder="e.g. Yoga & Meditation Pod">
+      <label>Category</label>
+      <select><option>Wellness</option><option>Retail</option><option>Dining</option><option>Mobility</option><option>Entertainment</option><option>Transport</option></select>
+      <label>Trigger condition</label>
+      <select><option>Show when wait &gt; 20 min</option><option>Show when flight delayed</option><option>Show for families with children</option><option>Always eligible</option></select>
+      <label>Revenue model</label>
+      <select><option>Commission per booking (%)</option><option>Flat sponsored placement</option><option>Free / goodwill service</option></select>
+      <button class="btn btn-gold" style="width:100%; margin-top:14px; padding:11px;" onclick="toast('Service published to passenger twins ✓')">Publish to passenger twins</button>
+    </div>
+    <div class="section-label">Currently connected services</div>
+    ${['Airport WiFi & lounge system','Baggage handling (BHS) feed','Security queue sensors (SITA)','Retail POS — WHSmith, Duty Free','3 taxi & 2 hotel partners','Weather & destination feeds'].map(s=>`
+      <div class="toggle-row" style="background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:11px 13px; margin-bottom:8px;">
+        <span style="font-size:12.5px;">${s}</span>
+        <div class="switch on" onclick="this.classList.toggle('on')"><i></i></div>
+      </div>`).join('')}
+    `;
+  }
+  return `
+  <h1 class="page-title">Services & Bookings</h1>
+  <div class="svc-tabs">${tabs.map(t=>`<div class="svc-tab ${svcTab===t[0]?'active':''}" onclick="switchSvcTab('${t[0]}')">${t[1]}</div>`).join('')}</div>
+  ${body}
+  `;
+}
+function switchSvcTab(t){svcTab=t; render();}
+
+function renderAgents(){
+  return `
+  <h1 class="page-title">Your Digital Twin Agents</h1>
+  <div class="hint">Eleven specialist agents run inside one temporary twin, created automatically when you enter the airport and retired when you land.</div>
+  <div class="agents-grid">
+    ${agents.map(a=>`
+      <div class="agent-card ${a.on?'':'off'}" onclick="openAgent('${a.id}')">
+        <div class="live"></div>
+        <div class="ic">${a.ic}</div>
+        <b>${a.name}</b>
+        <div class="status">${a.status}</div>
+      </div>
+    `).join('')}
+  </div>
+  `;
+}
+
+function renderProfile(){
+  const langs = ['EN','HI','AR','ES'];
+  return `
+  <h1 class="page-title">Profile & Family</h1>
+  <div class="profile-hero">
+    <div class="avatar" style="margin:0 auto;">🧬</div>
+    <div class="twin-name">Priya Sharma</div>
+    <div class="twin-sub">${state.subscribed? 'Twin AR Premium · active':'Free tier'}</div>
+  </div>
+  <div class="section-label">Linked travellers</div>
+  <div class="fam-card"><div class="fam-dot"></div><div style="flex:1"><div class="nm">Aarav (8) — child</div><div class="loc">LEGO Zone, Gate 16 · 240m from you</div></div></div>
+  <div class="fam-card"><div class="fam-dot"></div><div style="flex:1"><div class="nm">Meera Sharma — spouse</div><div class="loc">With you · Checkpoint C</div></div></div>
+  <div class="section-label">Language & interpretation</div>
+  <div class="lang-grid">${langs.map(l=>`<div class="lang-chip ${state.langActive===l?'active':''}" onclick="setLang('${l}')">${l}</div>`).join('')}</div>
+  <div class="section-label">Accessibility</div>
+  <div class="toggle-row" style="background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:11px 13px;">
+    <span style="font-size:12.5px;">Mobility & sensory support mode</span>
+    <div class="switch ${state.agentToggles.accessibility?'on':''}" onclick="toggleAcc()"><i></i></div>
+  </div>
+  <div class="section-label">Subscription</div>
+  <div class="svc-card"><div class="svc-thumb">🕶️</div><div class="svc-info"><b>Twin AR Premium</b><div class="meta">${state.subscribed? 'Active — this trip · ₹399':'Not active'}</div><div class="foot"><span></span><button class="btn btn-gold" onclick="showTab('ar')">${state.subscribed?'Manage':'Upgrade'}</button></div></div></div>
+  `;
+}
+
+function renderOpsMode(){
+  return `
+  <h1 class="page-title">Airport Ops · Revenue View</h1>
+  <div class="hint">Illustrative view for airport commercial teams — same twin platform, aggregated across all passengers today.</div>
+  <div class="rev-card">
+    <div class="top"><div><div class="lbl">Total commission today</div><b>${revenue.today.commission}</b></div><div class="delta">${revenue.today.delta}</div></div>
+  </div>
+  <div class="stat-row">
+    <div class="stat"><b>${revenue.today.retail}</b><span>Personalised retail</span></div>
+    <div class="stat"><b>${revenue.today.dynamic}</b><span>Dynamic services</span></div>
+    <div class="stat"><b>${revenue.today.sponsored}</b><span>Sponsored recs</span></div>
+  </div>
+  <div class="section-label">Revenue by stream (index)</div>
+  ${revenue.breakdown.map(b=>`
+    <div class="bar-row"><div class="l">${b[0]}</div><div class="bar-bg"><div class="bar-fill" style="width:${b[1]}%"></div></div><div class="v">${b[1]}</div></div>
+  `).join('')}
+  <div class="section-label">How revenue is generated</div>
+  <div class="svc-card"><div class="svc-thumb">💸</div><div class="svc-info"><b>Commission</b><div class="meta">% of every retail, dining, taxi and hotel booking made through a passenger's twin.</div></div></div>
+  <div class="svc-card"><div class="svc-thumb">🎯</div><div class="svc-info"><b>Personalised retail</b><div class="meta">Higher-converting offers because they're timed to real wait windows, not blasted to everyone.</div></div></div>
+  <div class="svc-card"><div class="svc-thumb">⚡</div><div class="svc-info"><b>Dynamic services</b><div class="meta">Baggage delivery, fast-track lanes and priority slots priced by real-time demand.</div></div></div>
+  <div class="svc-card"><div class="svc-thumb">📢</div><div class="svc-info"><b>Sponsored recommendations</b><div class="meta">Partners bid for placement on-path in the AR twin and the proactive suggestion feed.</div></div></div>
+  <div class="svc-card"><div class="svc-thumb">🕶️</div><div class="svc-info"><b>Premium subscriptions</b><div class="meta">Twin AR sold per-trip or monthly — genuinely predictive, so priced as premium, not bundled free.</div></div></div>
+  `;
+}
+
+/* ==================================================================
+   CONTROL LOGIC
+   ================================================================== */
+function render(){
+  const screen = document.getElementById('screen');
+  if(state.mode==='ops'){ screen.innerHTML = renderOpsMode(); document.getElementById('navbar').style.display='none'; return; }
+  document.getElementById('navbar').style.display='flex';
+  if(state.tab==='home') screen.innerHTML = renderHome();
+  else if(state.tab==='ar') screen.innerHTML = renderAR();
+  else if(state.tab==='services') screen.innerHTML = renderServices();
+  else if(state.tab==='agents') screen.innerHTML = renderAgents();
+  else if(state.tab==='profile') screen.innerHTML = renderProfile();
+  screen.scrollTop = 0;
+}
+function showTab(t){
+  state.tab = t; state.mode='pax';
+  document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.tab===t));
+  document.getElementById('modeP').classList.add('active'); document.getElementById('modeA').classList.remove('active');
+  render();
+}
+function setMode(m){
+  state.mode = m;
+  document.getElementById('modeP').classList.toggle('active', m==='pax');
+  document.getElementById('modeA').classList.toggle('active', m==='ops');
+  render();
+}
+function selectPlan(p){state.arSelectedPlan=p; render();}
+function subscribe(){state.subscribed=true; render(); toast('Twin AR Premium unlocked ✓');}
+function setLang(l){state.langActive=l; render(); toast('Interface & translation set to '+l);}
+function toggleAcc(){state.agentToggles.accessibility=!state.agentToggles.accessibility; agents.find(a=>a.id==='accessibility').on=state.agentToggles.accessibility; render();}
+
+function openAgent(id){
+  const a = agents.find(x=>x.id===id);
+  const d = agentDetail[id];
+  const modal = document.getElementById('modal');
+  modal.innerHTML = `
+    <div class="modal-handle"></div>
+    <button class="closeX" onclick="closeModal()">✕</button>
+    <h2>${a.ic} ${a.name} Agent</h2>
+    <div class="desc">${d.desc}</div>
+    ${d.kv.map(kv=>`<div class="kv"><span>${kv[0]}</span><b>${kv[1]}</b></div>`).join('')}
+    <div class="toggle-row" style="margin-top:14px;">
+      <span style="font-size:13px;">Enabled for this journey</span>
+      <div class="switch ${a.on?'on':''}" onclick="toggleAgent('${id}', this)"><i></i></div>
+    </div>
+  `;
+  document.getElementById('modalBack').classList.add('show');
+}
+function toggleAgent(id, el){
+  const a = agents.find(x=>x.id===id);
+  a.on = !a.on; el.classList.toggle('on', a.on);
+  render();
+}
+function closeModal(){document.getElementById('modalBack').classList.remove('show');}
+
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ticker rotation */
+const tickerMsgs = [
+  'Security Checkpoint C · 12 min wait — best window now',
+  'Flight AI 202 delayed 45 min · twin re-planned your day',
+  'Aarav checked into LEGO Zone · 25 min free slot',
+  'Table for 2 held at Café Aroma near Gate 18',
+  'Rain forecast in Delhi · umbrella offer active, 30% off',
+  'Lounge occupancy low · desk 14 free for 45 min',
+  'Bag #IN-AI202-7741 loaded on AI 202',
+];
+let tIdx=0;
+function rotateTicker(){document.getElementById('tickerText').textContent = tickerMsgs[tIdx%tickerMsgs.length]; tIdx++;}
+setInterval(rotateTicker, 3400);
+
+/* clock */
+function tickClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+setInterval(tickClock, 15000);
+
+/* AR live recalculation simulation */
+setInterval(()=>{
+  if(state.mode==='pax' && state.tab==='ar' && state.subscribed){
+    const sec = document.getElementById('arSec');
+    const walk = document.getElementById('arWalk');
+    const eta = document.getElementById('arEta');
+    if(sec){
+      const secVal = 9 + Math.floor(Math.random()*7);
+      const walkVal = 4 + Math.floor(Math.random()*5);
+      sec.textContent = secVal+' min';
+      walk.textContent = walkVal+' min';
+    }
+  }
+}, 2600);
+
+/* baggage progress simulation */
+setInterval(()=>{
+  if(state.bagStage < bagSteps.length-1){
+    state.bagStage++;
+    if(state.mode==='pax' && state.tab==='services' && svcTab==='baggage') render();
+  }
+}, 9000);
+
+/* init */
+tickClock();
+rotateTicker();
+render();
+</script>
+</body>
+</html>
